@@ -57,25 +57,52 @@ function renderOrders(status = "all") {
           <th>状态</th>
           <th>应付</th>
           <th>收货信息</th>
+          <th>礼盒包装</th>
           <th>操作</th>
         </tr>
       </thead>
       <tbody>
         ${filtered
           .map(
-            (o) => `
+            (o) => {
+              let giftBoxHTML = '<span class="muted" style="font-size:13px;">无</span>';
+              if (o.giftBox) {
+                const typeEmoji = {
+                  birthday: "🎂",
+                  wedding: "💒",
+                  holiday: "🎊"
+                };
+                const emoji = typeEmoji[o.giftBox.type] || "🎁";
+                const msgPreview = o.giftBox.message 
+                  ? o.giftBox.message.substring(0, 20) + (o.giftBox.message.length > 20 ? '...' : '')
+                  : '';
+                giftBoxHTML = `
+                  <div>
+                    <span style="margin-right:4px;">${emoji}</span>
+                    <span>${escapeHTML(o.giftBox.typeName)}</span>
+                    <br/>
+                    <span class="muted" style="font-size:12px;">
+                      ${escapeHTML(o.giftBox.sizeName)} · ${money(o.giftBox.fee)}
+                    </span>
+                    ${msgPreview ? `<br/><span class="muted" style="font-size:12px; font-style:italic;">"${escapeHTML(msgPreview)}"</span>` : ''}
+                  </div>
+                `;
+              }
+              return `
             <tr data-id="${escapeHTML(o.id)}">
               <td>${escapeHTML(o.id)}</td>
               <td>${escapeHTML(fmtTime(o.createdAt))}</td>
               <td><span class="chip">${escapeHTML(o.status)}</span></td>
               <td class="price">${money(o.payable)}</td>
               <td>${escapeHTML(o.receiver)} · ${escapeHTML(o.phone)}<br/><span style="color:rgba(255,255,255,0.62); font-size:13px;">${escapeHTML(o.address)}</span></td>
+              <td>${giftBoxHTML}</td>
               <td>
                 <button class="btn" type="button" data-action="finish">标记已完成</button>
                 <button class="btn danger" type="button" data-action="delete">删除</button>
               </td>
             </tr>
-          `
+          `;
+            }
           )
           .join("")}
       </tbody>

@@ -69,7 +69,7 @@ export function updateCartQty(productId, qty) {
   return getCart();
 }
 
-export function calcCartTotals(productsById) {
+export function calcCartTotals(productsById, options = {}) {
   const cart = getCart();
   const lines = cart.items.map((it) => {
     const p = productsById(it.id);
@@ -80,7 +80,10 @@ export function calcCartTotals(productsById) {
   const subtotal = lines.reduce((s, x) => s + x.total, 0);
   const shipping = subtotal >= 199 ? 0 : subtotal > 0 ? 15 : 0;
   const discount = subtotal >= 299 ? 40 : 0;
-  const payable = Math.max(0, subtotal + shipping - discount);
-  return { lines, subtotal, shipping, discount, payable };
+  
+  const { giftBoxFee = 0, giftBoxInfo = null } = options;
+  
+  const payable = Math.max(0, subtotal + shipping - discount + giftBoxFee);
+  return { lines, subtotal, shipping, discount, giftBoxFee, giftBoxInfo, payable };
 }
 

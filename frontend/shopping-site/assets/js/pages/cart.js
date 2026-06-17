@@ -8,6 +8,18 @@ import { productById } from "../product-data.js";
 import { calcCartTotals, clearCart, removeFromCart, updateCartQty } from "../cart-store.js";
 import { syncBadges, toast } from "../app.js";
 import { productImageUrl } from "../ui-products.js";
+import {
+  getGiftBoxConfig,
+  getGiftBoxType,
+  getBoxSizeOption,
+  calculateGiftBoxPrice,
+  clearGiftBoxConfig
+} from "../gift-box-store.js";
+import {
+  renderGiftBoxSection,
+  bindGiftBoxEvents,
+  getGiftBoxFeeDisplay
+} from "../gift-box-ui.js";
 
 function money(n) {
   const v = Number(n) || 0;
@@ -18,8 +30,29 @@ function renderCart() {
   const table = document.querySelector("[data-role='cart-table']");
   const totals = document.querySelector("[data-role='cart-totals']");
   const empty = document.querySelector("[data-role='cart-empty']");
+  const giftBoxContainer = document.querySelector("[data-role='gift-box-container']");
 
-  const res = calcCartTotals((id) => productById(id));
+  const giftBoxConfig = getGiftBoxConfig();
+  const giftBoxFee = calculateGiftBoxPrice(giftBoxConfig);
+  let giftBoxInfo = null;
+  
+  if (giftBoxConfig.enabled) {
+    const type = getGiftBoxType(giftBoxConfig.type);
+    const size = getBoxSizeOption(giftBoxConfig.boxSize);
+    giftBoxInfo = {
+      typeName: type.name,
+      sizeName: size.name,
+      typePrice: type.price,
+      sizeExtraPrice: size.extraPrice,
+      message: giftBoxConfig.message || ""
+    };
+  }
+  
+  const res = calcCartTotals((id) => productById(id), {
+    giftBoxFee,
+    giftBoxInfo
+  });
+  
   const hasItems = res.lines.some((x) => x.product);
 
   if (!table || !totals || !empty) return;
@@ -28,7 +61,13 @@ function renderCart() {
   table.style.display = hasItems ? "" : "none";
   totals.style.display = hasItems ? "" : "none";
 
-  if (!hasItems) return;
+  if (!hasItems) {
+    if (giftBoxContainer) {
+      giftBoxContainer.style.display = "none";
+    }
+    clearGiftBoxConfig();
+    return;
+  }
 
   const rows = res.lines
     .map((l) => {
@@ -60,12 +99,15 @@ function renderCart() {
 
   table.querySelector("tbody").innerHTML = rows;
 
+  const giftBoxFeeHTML = getGiftBoxFeeDisplay(res.giftBoxFee, res.giftBoxInfo);
+  
   totals.innerHTML = `
     <div class="card pad">
       <div class="panel-title">费用明细</div>
       <div class="list">
         <div class="item"><div>商品小计</div><div class="tag"><span class="chip">${money(res.subtotal)}</span></div></div>
         <div class="item"><div>运费（满199免运）</div><div class="tag"><span class="chip">${money(res.shipping)}</span></div></div>
+        ${giftBoxFeeHTML}
         <div class="item"><div>优惠（满299减40）</div><div class="tag"><span class="chip">-${money(res.discount)}</span></div></div>
         <div class="item"><div style="font-weight:900;">应付</div><div class="tag"><span class="price-chip">${money(res.payable)}</span></div></div>
       </div>
@@ -78,6 +120,16 @@ function renderCart() {
       </div>
     </div>
   `;
+  
+  if (giftBoxContainer) {
+    giftBoxContainer.style.display = "";
+    giftBoxContainer.innerHTML = renderGiftBoxSection(res.lines, () => {
+      renderCart();
+    });
+    bindGiftBoxEvents(giftBoxContainer, res.lines, () => {
+      renderCart();
+    });
+  }
 
   bindCartEvents();
 }
